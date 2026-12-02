@@ -59,7 +59,7 @@ export default {
     if (url.pathname === "/api/seek" && request.method === "POST") {
       const body = new URLSearchParams({
         rated: "false",
-        time: "10",
+time: "15",
         increment: "0",
         variant: "standard",
         color: "random"
@@ -69,7 +69,7 @@ export default {
 if (url.pathname === "/api/seek" && request.method === "POST") {
   const body = new URLSearchParams({
     rated: "false",
-    time: "10",
+time: "15",
     increment: "0",
     variant: "standard",
     color: "random"
