@@ -65,14 +65,33 @@ export default {
         color: "random"
       });
 
-      const r = await fetch("https://lichess.org/api/board/seek", {
-        method: "POST",
-        headers: {
-          ...headers,
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body
-      });
+
+if (url.pathname === "/api/seek" && request.method === "POST") {
+  const body = new URLSearchParams({
+    rated: "false",
+    time: "10",
+    increment: "0",
+    variant: "standard",
+    color: "random"
+  });
+
+  const r = await fetch("https://lichess.org/api/board/seek", {
+    method: "POST",
+    headers: {
+      ...headers,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body
+  });
+
+  const details = await r.text();
+
+  return json({
+    lichessStatus: r.status,
+    lichessResponse: details.slice(0, 1500)
+  }, 200);
+}
+
 
       return new Response(r.body, {
         status: r.status,
