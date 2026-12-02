@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Chess | Online</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <a class="logo" href="#">CHESS<span>.</span></a>
+    <div class="header-right">
+      <span class="online"><i></i> ONLINE</span>
+      <button class="connect" id="connectBtn">CONECTAR LICHESS</button>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <section class="game-area">
+      <div class="game-heading">
+        <div>
+          <span class="eyebrow">THE CHESS CLUB</span>
+          <h1>Play chess.</h1>
+          <p>Uma partida. Um adversário. Sua próxima jogada.</p>
+        </div>
+        <div class="time-control">10 <small>MIN</small></div>
+      </div>
+
+      <div class="player">
+        <div class="avatar">♟</div>
+        <div class="player-info">
+          <strong>Adversário</strong>
+          <span id="opponentName">Aguardando conexão</span>
+        </div>
+        <div class="clock" id="opponentClock">10:00</div>
+      </div>
+
+      <div class="board-frame">
+        <div id="board" class="board"></div>
+      </div>
+
+      <div class="player bottom-player">
+        <div class="avatar">♔</div>
+        <div class="player-info">
+          <strong>Você</strong>
+          <span id="myName">Jogador</span>
+        </div>
+        <div class="clock active" id="myClock">10:00</div>
+      </div>
+
+      <div class="game-status" id="gameStatus">
+        Escolha uma peça para começar.
+      </div>
+    </section>
+
+    <aside class="side-panel">
+      <span class="eyebrow">YOUR NEXT MATCH</span>
+      <h2>Ready to play?</h2>
+      <p>Encontre um adversário na comunidade Lichess.</p>
+
+      <button class="play-button" id="playBtn">
+        <span>♟</span> JOGAR AGORA
+      </button>
+
+      <div class="divider"></div>
+
+      <div class="settings">
+        <div>
+          <span>Formato</span>
+          <strong>Rapid</strong>
+        </div>
+        <div>
+          <span>Tempo</span>
+          <strong>10 + 0</strong>
+        </div>
+        <div>
+          <span>Cor</span>
+          <strong>Aleatória</strong>
+        </div>
+        <div>
+          <span>Plataforma</span>
+          <strong>Lichess</strong>
+        </div>
+      </div>
+
+      <div class="connection">
+        <span class="connection-dot"></span>
+        <span id="connectionStatus">Não conectado</span>
+      </div>
+    </aside>
+
+  </main>
+
+  <footer>
+    <span>CHESS. — YOUR GAME, YOUR STYLE.</span>
+    <span>POWERED BY LICHESS API</span>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
