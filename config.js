@@ -20,15 +20,23 @@ const CONFIG = {
   },
 
   // API Lichess
-  LICHESS: {
-    baseURL: "https://lichess.org",
-    authorizeURL: "https://lichess.org/oauth",
-    seekEndpoint: "/api/board/seek",
-    accountEndpoint: "/api/account",
-    eventEndpoint: "/api/board/game/stream/",
-    moveEndpoint: "/api/board/game/",
-    scopes: ["board:play"]
-  }
+
+LICHESS: {
+  baseURL: "https://lichess.org",
+  authorizeURL: "https://lichess.org/oauth",
+
+  clientId: "chess-xz-click",
+  redirectURI: "https://xz-click.tiihagoos.workers.dev/",
+  scope: "board:play",
+
+  seekEndpoint: "/api/board/seek",
+  accountEndpoint: "/api/account",
+  eventEndpoint: "/api/board/game/stream/",
+  moveEndpoint: "/api/board/game/",
+
+  scopes: ["board:play"]
+}
+
 };
 
 window.CONFIG = CONFIG;
