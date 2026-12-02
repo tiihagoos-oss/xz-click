@@ -1,11 +1,19 @@
 
-const game = new Chess();
+const API = "https://xz-api.tiihagoos.workers.dev";
 
+const game = new Chess();
 const board = document.getElementById("board");
 const status = document.getElementById("gameStatus");
 
 let selected = null;
 let legalTargets = [];
+let username = "";
+let playerColor = null;
+let gameId = null;
+let seeking = false;
+let serverMoves = "";
+let seekController = null;
+let gameController = null;
 
 const pieces = {
   wk: "♔", wq: "♕", wr: "♖",
@@ -14,17 +22,58 @@ const pieces = {
   bb: "♝", bn: "♞", bp: "♟"
 };
 
+function updateConnection(name) {
+  username = name;
+
+  const btn = document.getElementById("connectBtn");
+  const connection = document.getElementById("connectionStatus");
+  const myName = document.getElementById("myName");
+  const dot = document.querySelector(".connection-dot");
+
+  if (btn) btn.textContent = "CONECTADO";
+  if (connection) connection.textContent = "Conectado: " + name;
+  if (myName) myName.textContent = name;
+  if (dot) dot.style.background = "#83bb7c";
+}
+
+async function initializeLichess() {
+  try {
+    status.textContent = "Conectando ao Lichess...";
+
+    const response = await fetch(API + "/api/account");
+
+    if (!response.ok) {
+      throw new Error("Falha ao conectar ao Lichess: " + response.status);
+    }
+
+    const account = await response.json();
+
+    updateConnection(account.username);
+
+    status.textContent = "Conectado! Clique em JOGAR AGORA.";
+
+  } catch (error) {
+    console.error(error);
+    status.textContent = "Erro de conexão: " + error.message;
+  }
+}
+
 function renderBoard() {
   board.innerHTML = "";
 
   const position = game.board();
+  const flipped = playerColor === "b";
 
-  position.forEach((row, rowIndex) => {
-    row.forEach((piece, colIndex) => {
+  for (let displayRow = 0; displayRow < 8; displayRow++) {
+    for (let displayCol = 0; displayCol < 8; displayCol++) {
+
+      const rowIndex = flipped ? 7 - displayRow : displayRow;
+      const colIndex = flipped ? 7 - displayCol : displayCol;
+
+      const piece = position[rowIndex][colIndex];
+      const squareName = "abcdefgh"[colIndex] + (8 - rowIndex);
+
       const square = document.createElement("div");
-      const file = "abcdefgh"[colIndex];
-      const rank = 8 - rowIndex;
-      const squareName = file + rank;
 
       square.className =
         "square " +
@@ -39,10 +88,9 @@ function renderBoard() {
       }
 
       if (piece) {
-        const symbol = pieces[piece.color + piece.type];
         const span = document.createElement("span");
 
-        span.textContent = symbol;
+        span.textContent = pieces[piece.color + piece.type];
         span.className =
           piece.color === "w" ? "piece-white" : "piece-black";
 
@@ -54,13 +102,35 @@ function renderBoard() {
       });
 
       board.appendChild(square);
-    });
-  });
+    }
+  }
 
   updateStatus();
 }
 
+function updateStatus() {
+  if (game.in_checkmate()) {
+    status.textContent = "Xeque-mate! Fim da partida.";
+  } else if (game.in_draw()) {
+    status.textContent = "Empate!";
+  } else if (game.in_check()) {
+    status.textContent = "Xeque!";
+  } else if (!gameId) {
+    status.textContent = seeking
+      ? "Procurando adversário..."
+      : "Aguardando partida.";
+  } else if (game.turn() === playerColor) {
+    status.textContent = "Sua vez de jogar!";
+  } else {
+    status.textContent = "Vez do adversário...";
+  }
+}
+
 function handleSquareClick(square) {
+  if (!gameId || game.game_over()) return;
+
+  if (game.turn() !== playerColor) return;
+
   if (selected) {
     const move = game.move({
       from: selected,
@@ -71,18 +141,20 @@ function handleSquareClick(square) {
     if (move) {
       selected = null;
       legalTargets = [];
+
       renderBoard();
+      sendMove(move);
       return;
     }
   }
 
   const piece = game.get(square);
 
-  if (piece && piece.color === game.turn()) {
+  if (piece && piece.color === playerColor) {
     selected = square;
 
     legalTargets = game.moves({
-      square: square,
+      square,
       verbose: true
     }).map(move => move.to);
 
@@ -94,217 +166,231 @@ function handleSquareClick(square) {
   renderBoard();
 }
 
-function updateStatus() {
-  if (game.in_checkmate()) {
-    status.textContent = "Xeque-mate! Fim da partida.";
-  } else if (game.in_draw()) {
-    status.textContent = "Empate!";
-  } else if (game.in_check()) {
-    status.textContent = "Xeque!";
-  } else {
-    status.textContent =
-      game.turn() === "w" ? "Vez das brancas." : "Vez das pretas.";
-  }
+function uciMove(move) {
+  return move.from + move.to + (move.promotion || "");
 }
 
-
-// ======================================
-// AUTENTICAÇÃO LICHESS - OAuth 2.0 PKCE
-// ======================================
-
-const LICHESS = CONFIG.LICHESS;
-
-const TOKEN_KEY = "chess_lichess_token";
-const VERIFIER_KEY = "chess_pkce_verifier";
-const STATE_KEY = "chess_oauth_state";
-
-function randomString(length = 64) {
-  const bytes = new Uint8Array(length);
-  crypto.getRandomValues(bytes);
-
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
-}
-
-async function createChallenge(verifier) {
-  const data = new TextEncoder().encode(verifier);
-
-  const hash = await crypto.subtle.digest("SHA-256", data);
-
-  return btoa(
-    String.fromCharCode(...new Uint8Array(hash))
-  )
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
-}
-
-// Atualiza a interface
-function updateConnection(username) {
-  document.getElementById("connectBtn").textContent =
-    "CONECTADO";
-
-  document.getElementById("connectionStatus").textContent =
-    "Conectado: " + username;
-
-  document.getElementById("myName").textContent = username;
-
-  document.querySelector(".connection-dot").style.background =
-    "#83bb7c";
-}
-
-// Inicia autorização
-async function connectLichess() {
+async function sendMove(move) {
   try {
-    const verifier = randomString(64);
-    const challenge = await createChallenge(verifier);
-    const state = randomString(32);
+    const response = await fetch(
+      `${API}/api/game/${gameId}/move/${uciMove(move)}`,
+      { method: "POST" }
+    );
 
-    sessionStorage.setItem(VERIFIER_KEY, verifier);
-    sessionStorage.setItem(STATE_KEY, state);
-
-    const params = new URLSearchParams({
-      response_type: "code",
-      client_id: LICHESS.clientId,
-      redirect_uri: LICHESS.redirectURI,
-      scope: LICHESS.scope,
-      code_challenge_method: "S256",
-      code_challenge: challenge,
-      state: state
-    });
-
-    window.location.href =
-      LICHESS.authorizeURL + "?" + params.toString();
+    if (!response.ok) {
+      throw new Error("Jogada recusada pelo Lichess.");
+    }
 
   } catch (error) {
     console.error(error);
-    alert("Erro ao iniciar conexão com Lichess.");
+    status.textContent = error.message;
   }
 }
 
-// Troca código por token
-async function exchangeCode(code) {
-  const verifier = sessionStorage.getItem(VERIFIER_KEY);
-  const savedState = sessionStorage.getItem(STATE_KEY);
-
-  const params = new URLSearchParams(location.search);
-  const returnedState = params.get("state");
-
-  if (!verifier || !savedState || returnedState !== savedState) {
-    throw new Error("Falha de segurança OAuth: estado inválido.");
+async function readStream(response, callback, signal) {
+  if (!response.ok || !response.body) {
+    throw new Error("Erro na transmissão: " + response.status);
   }
 
-  const body = new URLSearchParams({
-    grant_type: "authorization_code",
-    code: code,
-    code_verifier: verifier,
-    redirect_uri: LICHESS.redirectURI,
-    client_id: LICHESS.clientId
-  });
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
 
-  const response = await fetch(
-    LICHESS.baseURL + "/api/token",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: body.toString()
-    }
-  );
+  while (true) {
+    if (signal?.aborted) break;
 
-  if (!response.ok) {
-    throw new Error("Não foi possível obter o token Lichess.");
-  }
+    const { done, value } = await reader.read();
+    if (done) break;
 
-  const data = await response.json();
+    buffer += decoder.decode(value, { stream: true });
 
-  localStorage.setItem(TOKEN_KEY, data.access_token);
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
 
-  sessionStorage.removeItem(VERIFIER_KEY);
-  sessionStorage.removeItem(STATE_KEY);
+    for (const line of lines) {
+      if (!line.trim()) continue;
 
-  // Remove o código da URL
-  history.replaceState({}, document.title, location.pathname);
-
-  return data.access_token;
-}
-
-// Consulta conta autenticada
-async function verifyLichess(token) {
-  const response = await fetch(
-    LICHESS.baseURL + "/api/account",
-    {
-      headers: {
-        Authorization: "Bearer " + token
+      try {
+        callback(JSON.parse(line));
+      } catch (error) {
+        console.error("Evento inválido:", line, error);
       }
     }
-  );
-
-  if (!response.ok) {
-    throw new Error("Token inválido ou expirado.");
   }
 
-  const account = await response.json();
-
-  updateConnection(account.username);
-
-  return account;
+  if (buffer.trim()) {
+    try {
+      callback(JSON.parse(buffer));
+    } catch {}
+  }
 }
 
-// Verifica conexão ao abrir o site
-async function initializeLichess() {
+function syncGame(moves) {
+  if (moves === serverMoves && gameId) return;
+
+  serverMoves = moves;
+
+  game.reset();
+
+  if (moves.trim()) {
+    for (const uci of moves.trim().split(/\s+/)) {
+      const move = {
+        from: uci.substring(0, 2),
+        to: uci.substring(2, 4),
+        promotion: uci.substring(4, 5) || "q"
+      };
+
+      const result = game.move(move);
+
+      if (!result) {
+        console.error("Movimento inválido recebido:", uci);
+        break;
+      }
+    }
+  }
+
+  selected = null;
+  legalTargets = [];
+
+  renderBoard();
+}
+
+async function startGame(id, color) {
+  gameId = id;
+  playerColor = color;
+  seeking = false;
+  serverMoves = "";
+
+  if (seekController) {
+    seekController.abort();
+    seekController = null;
+  }
+
+  status.textContent = "Partida encontrada! Preparando tabuleiro...";
+
+  if (gameController) gameController.abort();
+  gameController = new AbortController();
+
   try {
-    const params = new URLSearchParams(location.search);
+    const response = await fetch(
+      `${API}/api/game/stream/${gameId}`,
+      { signal: gameController.signal }
+    );
 
-    const code = params.get("code");
-    const oauthError = params.get("error");
+    await readStream(response, event => {
 
-    if (oauthError) {
-      throw new Error("Autorização recusada pelo Lichess: " + oauthError);
-    }
+      if (event.type === "gameFull") {
+        const state = event.state || {};
 
-    let token = localStorage.getItem(TOKEN_KEY);
+        if (event.initialFen && event.initialFen !== "startpos") {
+          game.load(event.initialFen);
+        } else {
+          game.reset();
+        }
 
-    if (code) {
-      token = await exchangeCode(code);
-    }
+        serverMoves = "";
 
-    if (token) {
-      await verifyLichess(token);
-    }
+        if (state.moves) {
+          syncGame(state.moves);
+        } else {
+          renderBoard();
+        }
+      }
+
+      if (event.type === "gameState") {
+        syncGame(event.moves || "");
+
+        if (event.status && event.status !== "started") {
+          status.textContent = "Partida finalizada: " + event.status;
+        }
+      }
+
+      if (event.type === "opponentGone") {
+        status.textContent = "Seu adversário desconectou.";
+      }
+
+    }, gameController.signal);
 
   } catch (error) {
-    console.error("Lichess:", error);
-
-    localStorage.removeItem(TOKEN_KEY);
-
-    document.getElementById("connectionStatus").textContent =
-      error.message;
+    if (error.name !== "AbortError") {
+      console.error(error);
+      status.textContent = "Erro na transmissão da partida.";
+    }
   }
 }
 
-// Botão conectar
-document.getElementById("connectBtn").addEventListener(
-  "click",
-  connectLichess
-);
+async function findOpponent() {
+  if (seeking || gameId) return;
 
-// Botão jogar
-document.getElementById("playBtn").addEventListener("click", () => {
-  const token = localStorage.getItem(TOKEN_KEY);
+  try {
+    seeking = true;
+    status.textContent = "Procurando adversário no Lichess...";
 
-  if (!token) {
-    alert("Primeiro conecte sua conta Lichess.");
-    return;
+    renderBoard();
+
+    seekController = new AbortController();
+
+    const response = await fetch(API + "/api/seek", {
+      method: "POST",
+      signal: seekController.signal
+    });
+
+    if (!response.ok) {
+      throw new Error("Erro ao procurar adversário: " + response.status);
+    }
+
+    await readStream(response, event => {
+
+      if (event.type === "gameStart") {
+        const id = event.game?.id || event.gameId;
+
+        if (!id) {
+          status.textContent = "Partida encontrada, mas sem identificador.";
+          return;
+        }
+
+        const color =
+          event.game?.color === "black" ? "b" :
+          event.game?.color === "white" ? "w" : null;
+
+        if (color) {
+          startGame(id, color);
+        } else {
+          status.textContent = "Identificando sua cor...";
+          // A cor será identificada pelo evento gameFull.
+          startGame(id, "w");
+        }
+      }
+
+    }, seekController.signal);
+
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      console.error(error);
+      status.textContent = error.message;
+    }
+  } finally {
+    seeking = false;
   }
+}
 
-  status.textContent =
-    "Conta conectada! Próxima etapa: encontrar adversário.";
-});
+// Identificar a cor real pela conta da partida
+async function identifyGameColor(id) {
+  const response = await fetch(`${API}/api/game/stream/${id}`);
 
-// Inicialização
+  if (!response.ok) return;
+
+  // A identificação definitiva também pode ser feita
+  // usando os dados gameFull da transmissão principal.
+}
+
+const connectBtn = document.getElementById("connectBtn");
+
+if (connectBtn) {
+  connectBtn.addEventListener("click", initializeLichess);
+}
+
+document.getElementById("playBtn").addEventListener("click", findOpponent);
+
 initializeLichess();
 renderBoard();
