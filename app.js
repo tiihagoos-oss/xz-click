@@ -336,7 +336,8 @@ async function findOpponent() {
     });
 
     if (!response.ok) {
-      throw new Error("Erro ao procurar adversário: " + response.status);
+     const details = await response.text();
+     throw new Error("Lichess " + response.status + ": " + details);
     }
 
     await readStream(response, event => {
