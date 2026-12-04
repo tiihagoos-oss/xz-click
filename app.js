@@ -15,12 +15,26 @@ let serverMoves = "";
 let seekController = null;
 let gameController = null;
 
+
+const PIECE_BASE =
+  "https://raw.githubusercontent.com/lichess-org/lila/master/public/piece/maestro/";
+
 const pieces = {
-  wk: "♔", wq: "♕", wr: "♖",
-  wb: "♗", wn: "♘", wp: "♙",
-  bk: "♚", bq: "♛", br: "♜",
-  bb: "♝", bn: "♞", bp: "♟"
+  wk: PIECE_BASE + "wK.svg",
+  wq: PIECE_BASE + "wQ.svg",
+  wr: PIECE_BASE + "wR.svg",
+  wb: PIECE_BASE + "wB.svg",
+  wn: PIECE_BASE + "wN.svg",
+  wp: PIECE_BASE + "wP.svg",
+
+  bk: PIECE_BASE + "bK.svg",
+  bq: PIECE_BASE + "bQ.svg",
+  br: PIECE_BASE + "bR.svg",
+  bb: PIECE_BASE + "bB.svg",
+  bn: PIECE_BASE + "bN.svg",
+  bp: PIECE_BASE + "bP.svg"
 };
+
 
 function updateConnection(name) {
   username = name;
