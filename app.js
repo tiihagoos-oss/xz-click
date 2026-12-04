@@ -522,3 +522,89 @@ document.getElementById("playBtn").addEventListener(
 // Inicialização
 initializeLichess();
 renderBoard();
+
+// ========================================
+// CRONÔMETROS SINCRONIZADOS COM O LICHESS
+// ========================================
+
+let clockWhite = 600000;
+let clockBlack = 600000;
+let clockUpdatedAt = performance.now();
+let clockRunning = false;
+let clockTurn = "w";
+
+function formatClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+
+  return String(minutes).padStart(2, "0") +
+    ":" +
+    String(seconds).padStart(2, "0");
+}
+
+function syncClocks(state) {
+  if (typeof state.wtime === "number") {
+    clockWhite = state.wtime;
+  }
+
+  if (typeof state.btime === "number") {
+    clockBlack = state.btime;
+  }
+
+  clockUpdatedAt = performance.now();
+  clockTurn = game.turn();
+
+  clockRunning =
+    state.status === "started" &&
+    (state.moves || "").trim().length > 0;
+
+  renderClocks();
+}
+
+function renderClocks() {
+  let white = clockWhite;
+  let black = clockBlack;
+
+  if (clockRunning) {
+    const elapsed =
+      performance.now() - clockUpdatedAt;
+
+    if (clockTurn === "w") {
+      white = Math.max(0, white - elapsed);
+    } else {
+      black = Math.max(0, black - elapsed);
+    }
+  }
+
+  const myClock =
+    document.getElementById("myClock");
+
+  const opponentClock =
+    document.getElementById("opponentClock");
+
+  const amWhite = playerColor !== "b";
+
+  if (myClock) {
+    myClock.textContent =
+      formatClock(amWhite ? white : black);
+
+    myClock.classList.toggle(
+      "active",
+      clockRunning && clockTurn === playerColor
+    );
+  }
+
+  if (opponentClock) {
+    opponentClock.textContent =
+      formatClock(amWhite ? black : white);
+
+    opponentClock.classList.toggle(
+      "active",
+      clockRunning && clockTurn !== playerColor
+    );
+  }
+}
+
+setInterval(renderClocks, 200);
