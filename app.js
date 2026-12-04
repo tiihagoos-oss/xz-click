@@ -109,7 +109,8 @@ if (piece) {
 
   img.src = pieces[piece.color + piece.type];
 
-  img.className = "chess-piece";
+  img.className = "chess-piece " +
+  (piece.color === "w" ? "white-piece" : "black-piece");
 
   img.alt = piece.color + piece.type;
 
