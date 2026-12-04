@@ -30,109 +30,137 @@ export default {
 
     const headers = {
       Authorization: `Bearer ${env.LICHESS_TOKEN}`,
-      Accept: "application/x-ndjson"
+      Accept: "application/x-ndjson",
+      "User-Agent": "CHESS xz-click (https://xz-click.tiihagoos.workers.dev)"
     };
 
-    // Conta
-    if (url.pathname === "/api/account") {
-      const r = await fetch("https://lichess.org/api/account", {
-        headers
-      });
-      return new Response(r.body, {
-        status: r.status,
-        headers: { ...cors, "Content-Type": "application/json" }
-      });
-    }
+    try {
 
-    // Eventos de partidas
-    if (url.pathname === "/api/events") {
-      const r = await fetch("https://lichess.org/api/stream/event", {
-        headers
-      });
-      return new Response(r.body, {
-        status: r.status,
-        headers: { ...cors, "Content-Type": "application/x-ndjson" }
-      });
-    }
+      // Consultar conta
+      if (url.pathname === "/api/account") {
+        const r = await fetch(
+          "https://lichess.org/api/account",
+          { headers }
+        );
 
-    // Procurar adversário 10+0
-    if (url.pathname === "/api/seek" && request.method === "POST") {
-      const body = new URLSearchParams({
-        rated: "false",
-time: "15",
-        increment: "0",
-        variant: "standard",
-        color: "random"
-      });
+        return new Response(r.body, {
+          status: r.status,
+          headers: {
+            ...cors,
+            "Content-Type": "application/json"
+          }
+        });
+      }
 
+      // Escutar eventos de partidas
+      if (url.pathname === "/api/events") {
+        const r = await fetch(
+          "https://lichess.org/api/stream/event",
+          {
+            headers,
+            signal: request.signal
+          }
+        );
 
-if (url.pathname === "/api/seek" && request.method === "POST") {
-  const body = new URLSearchParams({
-    rated: "false",
-time: "15",
-    increment: "0",
-    variant: "standard",
-    color: "random"
-  });
+        return new Response(r.body, {
+          status: r.status,
+          headers: {
+            ...cors,
+            "Content-Type": "application/x-ndjson"
+          }
+        });
+      }
 
-  const r = await fetch("https://lichess.org/api/board/seek", {
-    method: "POST",
-    headers: {
-      ...headers,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body
-  });
+      // Procurar adversário
+      if (
+        url.pathname === "/api/seek" &&
+        request.method === "POST"
+      ) {
+        const body = new URLSearchParams({
+          rated: "false",
+          time: "10",
+          increment: "0",
+          variant: "standard",
+          color: "random"
+        });
 
-  const details = await r.text();
+        const r = await fetch(
+          "https://lichess.org/api/board/seek",
+          {
+            method: "POST",
+            headers: {
+              ...headers,
+              Accept: "*/*",
+              "Content-Type":
+                "application/x-www-form-urlencoded"
+            },
+            body,
+            signal: request.signal
+          }
+        );
 
-  return json({
-    lichessStatus: r.status,
-    lichessResponse: details.slice(0, 1500)
-  }, 200);
-}
+        return new Response(r.body, {
+          status: r.status,
+          headers: {
+            ...cors,
+            "Content-Type":
+              r.headers.get("Content-Type") || "text/plain"
+          }
+        });
+      }
 
-
-      return new Response(r.body, {
-        status: r.status,
-        headers: { ...cors, "Content-Type": "application/x-ndjson" }
-      });
-    }
-
-    // Estado da partida
-    const stream = url.pathname.match(
-      /^\/api\/game\/stream\/([a-zA-Z0-9]+)$/
-    );
-
-    if (stream) {
-      const r = await fetch(
-        `https://lichess.org/api/board/game/stream/${stream[1]}`,
-        { headers }
+      // Estado da partida
+      const stream = url.pathname.match(
+        /^\/api\/game\/stream\/([a-zA-Z0-9]+)$/
       );
 
-      return new Response(r.body, {
-        status: r.status,
-        headers: { ...cors, "Content-Type": "application/x-ndjson" }
-      });
-    }
+      if (stream) {
+        const r = await fetch(
+          `https://lichess.org/api/board/game/stream/${stream[1]}`,
+          { headers }
+        );
 
-    // Enviar jogada
-    const move = url.pathname.match(
-      /^\/api\/game\/([a-zA-Z0-9]+)\/move\/([a-h][1-8][a-h][1-8][qrbn]?)$/
-    );
+        return new Response(r.body, {
+          status: r.status,
+          headers: {
+            ...cors,
+            "Content-Type": "application/x-ndjson"
+          }
+        });
+      }
 
-    if (move && request.method === "POST") {
-      const r = await fetch(
-        `https://lichess.org/api/board/game/${move[1]}/move/${move[2]}`,
-        {
-          method: "POST",
-          headers
-        }
+      // Enviar jogada
+      const move = url.pathname.match(
+        /^\/api\/game\/([a-zA-Z0-9]+)\/move\/([a-h][1-8][a-h][1-8][qrbn]?)$/
       );
 
-      return json({ success: r.ok }, r.status === 200 ? 200 : r.status);
-    }
+      if (move && request.method === "POST") {
+        const r = await fetch(
+          `https://lichess.org/api/board/game/${move[1]}/move/${move[2]}`,
+          {
+            method: "POST",
+            headers
+          }
+        );
 
-    return json({ error: "Endpoint não encontrado" }, 404);
+        return json(
+          { success: r.ok },
+          r.status === 200 ? 200 : r.status
+        );
+      }
+
+      return json(
+        { error: "Endpoint não encontrado" },
+        404
+      );
+
+    } catch (error) {
+      console.error("Falha na API Lichess", error);
+
+      return json(
+        { error: "Falha na comunicação com Lichess" },
+        502
+      );
+    }
   }
 };
