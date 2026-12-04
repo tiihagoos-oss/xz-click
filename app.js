@@ -330,11 +330,13 @@ async function startGame(id, color) {
 
         serverMoves = "";
 
-        if (state.moves) {
-          syncGame(state.moves);
-        } else {
-          renderBoard();
-        }
+if (state.moves) {
+  syncGame(state.moves);
+} else {
+  renderBoard();
+}
+
+syncClocks(state);
       }
 
       if (event.type === "gameState") {
