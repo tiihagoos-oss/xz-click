@@ -339,17 +339,21 @@ if (state.moves) {
 syncClocks(state);
       }
 
-      if (event.type === "gameState") {
-        syncGame(event.moves || "");
+if (event.type === "gameState") {
+  syncGame(event.moves || "");
+  syncClocks(event);
 
-        if (
-          event.status &&
-          event.status !== "started"
-        ) {
-          status.textContent =
-            "Partida finalizada: " + event.status;
-        }
-      }
+  if (
+    event.status &&
+    event.status !== "started"
+  ) {
+    clockRunning = false;
+    renderClocks();
+
+    status.textContent =
+      "Partida finalizada: " + event.status;
+  }
+}
 
       if (event.type === "opponentGone") {
         status.textContent =
