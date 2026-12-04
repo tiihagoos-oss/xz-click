@@ -103,16 +103,21 @@ function renderBoard() {
         square.classList.add("possible");
       }
 
-      if (piece) {
-        const span = document.createElement("span");
 
-        span.textContent = pieces[piece.color + piece.type];
+if (piece) {
+  const img = document.createElement("img");
 
-        span.className =
-          piece.color === "w" ? "piece-white" : "piece-black";
+  img.src = pieces[piece.color + piece.type];
 
-        square.appendChild(span);
-      }
+  img.className = "chess-piece";
+
+  img.alt = piece.color + piece.type;
+
+  img.draggable = false;
+
+  square.appendChild(img);
+}
+
 
       square.addEventListener("click", () => {
         handleSquareClick(squareName);
