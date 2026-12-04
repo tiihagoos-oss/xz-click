@@ -406,3 +406,30 @@ footer {
   z-index: 3;
   pointer-events: none;
 }
+
+
+/* Peças brancas — branco intenso */
+.square .white-piece {
+  filter: grayscale(100%)
+          brightness(1.25)
+          contrast(1.30)
+          drop-shadow(0 2px 1px rgba(0,0,0,0.30));
+
+  opacity: 1 !important;
+}
+
+/* Peças pretas — preto intenso */
+.square .black-piece {
+  filter: grayscale(100%)
+          contrast(1.15)
+          drop-shadow(0 2px 1px rgba(0,0,0,0.30));
+
+  opacity: 1 !important;
+}
+
+/* Tamanho das peças */
+.square .chess-piece {
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+}
