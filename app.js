@@ -43,7 +43,9 @@ async function initializeLichess() {
     const response = await fetch(API + "/api/account");
 
     if (!response.ok) {
-      throw new Error("Falha ao conectar ao Lichess: " + response.status);
+      throw new Error(
+        "Falha ao conectar ao Lichess: " + response.status
+      );
     }
 
     const account = await response.json();
@@ -91,6 +93,7 @@ function renderBoard() {
         const span = document.createElement("span");
 
         span.textContent = pieces[piece.color + piece.type];
+
         span.className =
           piece.color === "w" ? "piece-white" : "piece-black";
 
@@ -189,22 +192,29 @@ async function sendMove(move) {
 
 async function readStream(response, callback, signal) {
   if (!response.ok || !response.body) {
-    throw new Error("Erro na transmissão: " + response.status);
+    throw new Error(
+      "Erro na transmissão: " + response.status
+    );
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+
   let buffer = "";
 
   while (true) {
     if (signal?.aborted) break;
 
     const { done, value } = await reader.read();
+
     if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
+    buffer += decoder.decode(value, {
+      stream: true
+    });
 
     const lines = buffer.split("\n");
+
     buffer = lines.pop();
 
     for (const line of lines) {
@@ -213,7 +223,11 @@ async function readStream(response, callback, signal) {
       try {
         callback(JSON.parse(line));
       } catch (error) {
-        console.error("Evento inválido:", line, error);
+        console.error(
+          "Evento inválido:",
+          line,
+          error
+        );
       }
     }
   }
@@ -243,7 +257,10 @@ function syncGame(moves) {
       const result = game.move(move);
 
       if (!result) {
-        console.error("Movimento inválido recebido:", uci);
+        console.error(
+          "Movimento inválido recebido:",
+          uci
+        );
         break;
       }
     }
@@ -266,9 +283,13 @@ async function startGame(id, color) {
     seekController = null;
   }
 
-  status.textContent = "Partida encontrada! Preparando tabuleiro...";
+  status.textContent =
+    "Partida encontrada! Preparando tabuleiro...";
 
-  if (gameController) gameController.abort();
+  if (gameController) {
+    gameController.abort();
+  }
+
   gameController = new AbortController();
 
   try {
@@ -282,7 +303,26 @@ async function startGame(id, color) {
       if (event.type === "gameFull") {
         const state = event.state || {};
 
-        if (event.initialFen && event.initialFen !== "startpos") {
+        const white =
+          event.white?.id || event.white?.name || "";
+
+        const black =
+          event.black?.id || event.black?.name || "";
+
+        if (
+          white.toLowerCase() === username.toLowerCase()
+        ) {
+          playerColor = "w";
+        } else if (
+          black.toLowerCase() === username.toLowerCase()
+        ) {
+          playerColor = "b";
+        }
+
+        if (
+          event.initialFen &&
+          event.initialFen !== "startpos"
+        ) {
           game.load(event.initialFen);
         } else {
           game.reset();
@@ -300,13 +340,18 @@ async function startGame(id, color) {
       if (event.type === "gameState") {
         syncGame(event.moves || "");
 
-        if (event.status && event.status !== "started") {
-          status.textContent = "Partida finalizada: " + event.status;
+        if (
+          event.status &&
+          event.status !== "started"
+        ) {
+          status.textContent =
+            "Partida finalizada: " + event.status;
         }
       }
 
       if (event.type === "opponentGone") {
-        status.textContent = "Seu adversário desconectou.";
+        status.textContent =
+          "Seu adversário desconectou.";
       }
 
     }, gameController.signal);
@@ -314,7 +359,9 @@ async function startGame(id, color) {
   } catch (error) {
     if (error.name !== "AbortError") {
       console.error(error);
-      status.textContent = "Erro na transmissão da partida.";
+
+      status.textContent =
+        "Erro na transmissão da partida.";
     }
   }
 }
@@ -322,76 +369,156 @@ async function startGame(id, color) {
 async function findOpponent() {
   if (seeking || gameId) return;
 
+  if (!username) {
+    status.textContent =
+      "Conecte-se ao Lichess primeiro.";
+    return;
+  }
+
+  seeking = true;
+
+  renderBoard();
+
+  const events = new AbortController();
+  const seek = new AbortController();
+
+  seekController = seek;
+
+  let found = false;
+  let eventTask;
+
   try {
-    seeking = true;
-    status.textContent = "Procurando adversário no Lichess...";
 
-    renderBoard();
-
-    seekController = new AbortController();
-
-    const response = await fetch(API + "/api/seek", {
-      method: "POST",
-      signal: seekController.signal
-    });
+    // Abrir o canal de eventos antes da busca
+    const response = await fetch(
+      API + "/api/events",
+      { signal: events.signal }
+    );
 
     if (!response.ok) {
-     const details = await response.text();
-     throw new Error("Lichess " + response.status + ": " + details);
+      throw new Error(
+        "Eventos: HTTP " +
+        response.status +
+        ": " +
+        await response.text()
+      );
     }
 
-    await readStream(response, event => {
+    // Aguardar o evento de início da partida
+    eventTask = readStream(response, event => {
 
-      if (event.type === "gameStart") {
-        const id = event.game?.id || event.gameId;
-
-        if (!id) {
-          status.textContent = "Partida encontrada, mas sem identificador.";
-          return;
-        }
-
-        const color =
-          event.game?.color === "black" ? "b" :
-          event.game?.color === "white" ? "w" : null;
-
-        if (color) {
-          startGame(id, color);
-        } else {
-          status.textContent = "Identificando sua cor...";
-          // A cor será identificada pelo evento gameFull.
-          startGame(id, "w");
-        }
+      if (event.type !== "gameStart" || found) {
+        return;
       }
 
-    }, seekController.signal);
+      const id = event.game?.id || event.gameId;
+
+      if (!id) return;
+
+      const color =
+        event.game?.color === "black"
+          ? "b"
+          : event.game?.color === "white"
+            ? "w"
+            : null;
+
+      found = true;
+
+      startGame(id, color);
+
+      events.abort();
+
+    }, events.signal).then(() => {
+
+      if (!found) {
+        throw new Error(
+          "Canal de eventos encerrado antes de encontrar partida."
+        );
+      }
+
+    });
+
+    // Criar a busca por adversário
+    const seekTask = (async () => {
+
+      if (found) return;
+
+      const r = await fetch(
+        API + "/api/seek",
+        {
+          method: "POST",
+          signal: seek.signal
+        }
+      );
+
+      if (!r.ok) {
+        throw new Error(
+          "Busca: HTTP " +
+          r.status +
+          ": " +
+          await r.text()
+        );
+      }
+
+      if (!r.body) {
+        throw new Error("Busca sem transmissão.");
+      }
+
+      const reader = r.body.getReader();
+
+      try {
+        while (!(await reader.read()).done) {}
+      } finally {
+        reader.releaseLock();
+      }
+
+      if (!found) {
+        await eventTask;
+      }
+
+    })();
+
+    await Promise.race([
+      eventTask,
+      seekTask
+    ]);
 
   } catch (error) {
-    if (error.name !== "AbortError") {
+
+    if (!found && error.name !== "AbortError") {
       console.error(error);
       status.textContent = error.message;
     }
+
   } finally {
+
+    events.abort();
+    seek.abort();
+
+    if (seekController === seek) {
+      seekController = null;
+    }
+
     seeking = false;
   }
 }
 
-// Identificar a cor real pela conta da partida
-async function identifyGameColor(id) {
-  const response = await fetch(`${API}/api/game/stream/${id}`);
-
-  if (!response.ok) return;
-
-  // A identificação definitiva também pode ser feita
-  // usando os dados gameFull da transmissão principal.
-}
-
-const connectBtn = document.getElementById("connectBtn");
+// Botões do sistema
+const connectBtn =
+  document.getElementById("connectBtn");
 
 if (connectBtn) {
-  connectBtn.addEventListener("click", initializeLichess);
+  connectBtn.addEventListener(
+    "click",
+    initializeLichess
+  );
 }
 
-document.getElementById("playBtn").addEventListener("click", findOpponent);
+document.getElementById("playBtn").addEventListener(
+  "click",
+  findOpponent
+);
 
+// Inicialização
 initializeLichess();
 renderBoard();
